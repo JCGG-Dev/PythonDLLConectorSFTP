@@ -194,7 +194,7 @@ type
     procedure AddToLog(const Message: string; const LogType: string = 'INFO');
     procedure ShowDllError;
     procedure CreateDefaultTestFile;
-    procedure ParseAndDisplayFileList(const JsonData: string);
+    procedure ParseAndDisplayFileList(const DataReceived: string);
     function ConfirmAction(const Message: string): Boolean;
     procedure RunComprehensiveTest;
     procedure TestBasicOperations;
@@ -213,7 +213,7 @@ implementation
 {$R *.dfm}
 
 uses
-  JSON, DateUtils, StrUtils;
+  Math; // Solo unidades disponibles en Delphi 7
 
 // =============================================================================
 // EVENTOS DEL FORMULARIO
@@ -444,8 +444,8 @@ end;
 
 procedure TfrmMain.btnListDirClick(Sender: TObject);
 var
-  JsonData: PAnsiChar;
-  JsonString: string;
+  DirectoryData: PAnsiChar;
+  DataString: string;
 begin
   if not FIsConnected then
   begin
@@ -456,13 +456,13 @@ begin
   try
     AddToLog('Listando archivos del directorio actual...', 'INFO');
     
-    JsonData := ListDirectory(PAnsiChar(''));
-    JsonString := SafeCopyDllString(JsonData);
+    DirectoryData := ListDirectory(PAnsiChar(''));
+    DataString := SafeCopyDllString(DirectoryData);
     
-    if JsonString <> '' then
+    if DataString <> '' then
     begin
       AddToLog('✓ Lista de archivos obtenida', 'SUCCESS');
-      ParseAndDisplayFileList(JsonString);
+      ParseAndDisplayFileList(DataString);
     end
     else
     begin
@@ -513,7 +513,7 @@ begin
     Exit;
   end;
   
-  if not FileExists(edtLocalFile.Text) then
+  if not SysUtils.FileExists(edtLocalFile.Text) then
   begin
     AddToLog('El archivo local no existe: ' + edtLocalFile.Text, 'ERROR');
     Exit;
@@ -577,7 +577,7 @@ begin
     begin
       AddToLog('✓ Archivo descargado exitosamente', 'SUCCESS');
       
-      if FileExists(edtLocalFile.Text) then
+      if SysUtils.FileExists(edtLocalFile.Text) then
       begin
         AddToLog('Archivo local creado: ' + edtLocalFile.Text, 'INFO');
       end;
@@ -706,7 +706,7 @@ begin
   end;
 end;
 
-procedure TfrmMain.ParseAndDisplayFileList(const JsonData: string);
+procedure TfrmMain.ParseAndDisplayFileList(const DataReceived: string);
 var
   I: Integer;
   FileName: string;
@@ -719,21 +719,20 @@ begin
   lstRemoteFiles.Clear;
   
   try
-    // Nota: En Delphi 7 no hay soporte nativo para JSON
-    // Esta es una implementación simplificada que asume formato específico
-    // En una implementación real se usaría una librería JSON para Delphi 7
+    // Nota: Implementación simplificada para Delphi 7
+    // La DLL devuelve datos estructurados que procesamos aquí
     
-    if (JsonData = '[]') or (JsonData = '') then
+    if (DataReceived = '[]') or (DataReceived = '') then
     begin
       lstRemoteFiles.Items.Add('(Directorio vacío)');
       AddToLog('Directorio vacío', 'INFO');
       Exit;
     end;
     
-    // Implementación simplificada - parseo básico
-    // En una versión completa se implementaría un parser JSON completo
-    AddToLog('Datos JSON recibidos: ' + Copy(JsonData, 1, 100) + '...', 'DEBUG');
-    lstRemoteFiles.Items.Add('JSON: ' + JsonData);
+    // Implementación simplificada - parseo básico de datos estructurados
+    // En una versión completa se implementaría un parser más sofisticado
+    AddToLog('Datos recibidos: ' + Copy(DataReceived, 1, 100) + '...', 'DEBUG');
+    lstRemoteFiles.Items.Add('Datos: ' + DataReceived);
     
   except
     on E: Exception do
@@ -775,7 +774,7 @@ begin
     
     AddToLog('Creando directorio: ' + edtRemotePath.Text, 'INFO');
     
-    Result := CreateDirectory(RemotePath);
+    Result := SFTPConnector.CreateDirectory(RemotePath);
     
     if DllResultToBool(Result) then
     begin
@@ -821,7 +820,7 @@ begin
     
     AddToLog('Eliminando archivo: ' + edtRemotePath.Text, 'INFO');
     
-    Result := DeleteFile(RemotePath);
+    Result := SFTPConnector.DeleteFile(RemotePath);
     
     if DllResultToBool(Result) then
     begin
@@ -867,7 +866,7 @@ begin
     
     AddToLog('Eliminando directorio: ' + edtRemotePath.Text, 'INFO');
     
-    Result := DeleteDirectory(RemotePath);
+    Result := SFTPConnector.DeleteDirectory(RemotePath);
     
     if DllResultToBool(Result) then
     begin
@@ -911,7 +910,7 @@ begin
     
     AddToLog('Renombrando: ' + edtOldPath.Text + ' -> ' + edtNewPath.Text, 'INFO');
     
-    Result := RenameFile(OldPath, NewPath);
+    Result := SFTPConnector.RenameFile(OldPath, NewPath);
     
     if DllResultToBool(Result) then
     begin
@@ -952,7 +951,7 @@ begin
   try
     RemotePath := PAnsiChar(AnsiString(edtRemotePath.Text));
     
-    Result := FileExists(RemotePath);
+    Result := SFTPConnector.FileExists(RemotePath);
     
     if DllResultToBool(Result) then
     begin
@@ -973,7 +972,7 @@ end;
 
 procedure TfrmMain.btnFileInfoClick(Sender: TObject);
 var
-  FileInfoJson: PAnsiChar;
+  FileInfoData: PAnsiChar;
   InfoString: string;
   RemotePath: PAnsiChar;
 begin
@@ -992,13 +991,13 @@ begin
   try
     RemotePath := PAnsiChar(AnsiString(edtRemotePath.Text));
     
-    FileInfoJson := GetFileInfo(RemotePath);
-    InfoString := SafeCopyDllString(FileInfoJson);
+    FileInfoData := GetFileInfo(RemotePath);
+    InfoString := SafeCopyDllString(FileInfoData);
     
     if InfoString <> '' then
     begin
       AddToLog('✓ Información del archivo obtenida', 'SUCCESS');
-      AddToLog('Info JSON: ' + InfoString, 'INFO');
+      AddToLog('Info archivo: ' + InfoString, 'INFO');
     end
     else
     begin
@@ -1025,10 +1024,14 @@ begin
 end;
 
 procedure TfrmMain.btnSaveLogClick(Sender: TObject);
+var
+  TimeStamp: string;
 begin
   dlgSaveFile.Filter := 'Archivos de texto (*.txt)|*.txt|Todos los archivos (*.*)|*.*';
   dlgSaveFile.DefaultExt := 'txt';
-  dlgSaveFile.FileName := 'sftp_log_' + FormatDateTime('yyyymmdd_hhnnss', Now) + '.txt';
+  // Crear timestamp compatible con Delphi 7
+  TimeStamp := FormatDateTime('yyyymmdd_hhnnss', Now);
+  dlgSaveFile.FileName := 'sftp_log_' + TimeStamp + '.txt';
   
   if dlgSaveFile.Execute then
   begin
@@ -1269,15 +1272,16 @@ begin
     Exit;
   end;
   
+  // Crear nombre de archivo único compatible con Delphi 7
   TestFileName := 'test_' + FormatDateTime('yyyymmdd_hhnnss', Now) + '.txt';
   
   // Crear archivo de prueba local si no existe
-  if not FileExists(FConfig.LocalTestFile) then
+  if not SysUtils.FileExists(FConfig.LocalTestFile) then
   begin
     CreateDefaultTestFile;
   end;
   
-  if FileExists(FConfig.LocalTestFile) then
+  if SysUtils.FileExists(FConfig.LocalTestFile) then
   begin
     // Configurar rutas para la prueba
     edtLocalFile.Text := FConfig.LocalTestFile;
