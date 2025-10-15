@@ -15,7 +15,7 @@ __pycache__/
 *.pyo
 *.pyd
 .Python
-build/
+build/sftp_connector
 develop-eggs/
 dist/
 downloads/
@@ -63,8 +63,14 @@ htmlcov/
 
 # Archivos de compilación específicos del proyecto
 build/
+# Excepción: permitir directorio de DLL final
+!build/dll/
+!build/dll/*.dll
+!build/dll/*.json
 dist/
 *.dll
+# Excepción: permitir DLLs en build/dll
+!build/dll/*.dll
 *.exe
 *.pdb
 

@@ -1,0 +1,29 @@
+{
+  "project_name": "sftp_connector",
+  "dll_name": "sftp_connector.dll",
+  "version": "1.0.0",
+  "build_date": "2025-10-15T14:30:06.937107",
+  "python_version": "3.14.0",
+  "architecture": "x86",
+  "target_platform": "Windows x86 (32-bit)",
+  "compatible_with": "Delphi 7 legacy applications",
+  "main_functions": [
+    "EstablishConnection",
+    "CloseConnection",
+    "IsConnected",
+    "ChangeDirectory",
+    "GetCurrentDirectory",
+    "ListDirectory",
+    "UploadFile",
+    "DownloadFile",
+    "CreateDirectory",
+    "DeleteFile",
+    "DeleteDirectory",
+    "RenameFile",
+    "FileExists",
+    "GetFileInfo",
+    "GetLastError",
+    "ClearLastError",
+    "GetVersion"
+  ]
+}
